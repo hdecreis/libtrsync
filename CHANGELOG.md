@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.7] - 2026-12-23
+
+### Fixed
+- **Outgoing bank transfers map to `TRANSFER`, not `PURCHASE`.**
+  `BANK_TRANSACTION_OUTGOING` is now a known event type, and any other
+  unrecognised debit that names no security (no ISIN in the detail or the icon)
+  falls back to `TRANSFER` instead of a purchase of a nonexistent asset.
+- **`TRSession.subscribe` no longer leaks subscriptions on a dead socket.** When
+  the frame can't be sent, the sub is forgotten and the error re-raised.
+  Previously every failed attempt stayed registered and was replayed on
+  reconnect, until TR rejected the session ("Too many subscriptions").
+
 ## [0.5.6] - 2026-07-29
 
 Keep correlation ID between automatic top-ups (Cash account to PEA Cash account)
@@ -479,7 +491,8 @@ Initial alpha release (tagged, never published to PyPI).
 - `deduplicate_pea` helper for collapsing TR's PEA mirror event pairs.
 - Type information (`py.typed` marker shipped in the wheel).
 
-[Unreleased]: https://github.com/hdecreis/libtrsync/compare/v0.5.6...HEAD
+[Unreleased]: https://github.com/hdecreis/libtrsync/compare/v0.5.7...HEAD
+[0.5.7]: https://github.com/hdecreis/libtrsync/releases/tag/v0.5.7
 [0.5.6]: https://github.com/hdecreis/libtrsync/releases/tag/v0.5.6
 [0.5.5]: https://github.com/hdecreis/libtrsync/releases/tag/v0.5.5
 [0.5.4]: https://github.com/hdecreis/libtrsync/releases/tag/v0.5.4

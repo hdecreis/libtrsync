@@ -23,6 +23,7 @@ EVENT_TYPE_MAP = {
     "INTEREST_PAYOUT_CREATED":   "INTEREST",
 
     "BANK_TRANSACTION_INCOMING":   "TRANSFER",
+    "BANK_TRANSACTION_OUTGOING":   "TRANSFER",
     "PAYMENT_INBOUND":             "TRANSFER",
     "PAYMENT_INBOUND_CREDIT_CARD": "TRANSFER",
     "PAYMENT_INBOUND_GOOGLE_PAY":  "TRANSFER",
@@ -165,7 +166,10 @@ def determine_tx_type(main_item, parsed_detail):
 
     amount_val = (main_item.get("amount") or {}).get("value", 0)
     if amount_val < 0:
-        return "PURCHASE"
+        # A debit with no security can't be a purchase — it's cash leaving the
+        # account. Some trades carry their ISIN only in the icon path.
+        isin = parsed_detail.get("isin") or extract_isin_from_icon(main_item.get("icon"))
+        return "PURCHASE" if isin else "TRANSFER"
     elif amount_val > 0:
         # A credit with no security can't be a sale — it's an incoming bonus
         # (e.g. "Activation du PEA : vous avez reçu 1,00 €", a referral, etc.).

@@ -128,6 +128,7 @@ def test_event_type_map_covers_known_types():
         "SSP_CORPORATE_ACTION_CASH": "DIVIDEND",
         "INTEREST_PAYOUT": "INTEREST",
         "BANK_TRANSACTION_INCOMING": "TRANSFER",
+        "BANK_TRANSACTION_OUTGOING": "TRANSFER",
         "CARD_TRANSACTION": "EXPENSE",
     }
     for event_type, expected_tx_type in expected.items():
@@ -340,6 +341,35 @@ def test_purchase_resolves_product_when_no_cash_account_number():
     assert tx["transaction_type"] == "PURCHASE"
     assert tx["credit_tr_account_name"] == "Trade Republic CTO"
     assert tx["debit_tr_account_name"] == "Trade Republic (0254693511)"
+
+
+@pytest.mark.parametrize("event_type", ["BANK_TRANSACTION_OUTGOING", "UNKNOWN_TYPE", None])
+def test_no_asset_debit_is_transfer_not_purchase(event_type):
+    """An outgoing bank transfer (or any unknown debit naming no security) is
+    a cash-only TRANSFER, not a PURCHASE of a nonexistent asset."""
+    item = {
+        "eventType": event_type,
+        "title": "JANE DOE",
+        "subtitle": "Envoyé",
+        "icon": "logos/contacts-J-Grey/v2",
+        "cashAccountNumber": "0254693511",
+        "amount": {"value": -100.0, "currency": "EUR"},
+        "timestamp": "2026-08-01T08:00:00.000+0000",
+    }
+    tx = build_dual_legged_transaction(item, {"total": 100.0}, account_pairs=_PAIRS)
+    assert tx["transaction_type"] == "TRANSFER"
+    assert tx["debit_asset_code"] == "EUR"
+    assert tx["debit_amount"] == pytest.approx(100.0)
+    assert "credit_amount" not in tx
+    assert tx["account_name"] == "Trade Republic (0254693511)"
+
+
+def test_unknown_debit_with_security_stays_purchase():
+    """The ISIN may come from the detail or only from the icon path."""
+    item = {"eventType": "UNKNOWN_TYPE", "amount": {"value": -100.0}}
+    assert determine_tx_type(item, {"isin": "FR0000052292"}) == "PURCHASE"
+    item["icon"] = "logos/FR0000052292/v2"
+    assert determine_tx_type(item, {}) == "PURCHASE"
 
 
 def test_no_asset_credit_is_airdrop_not_sell():

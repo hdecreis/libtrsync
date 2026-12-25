@@ -336,12 +336,21 @@ class TRSession:
         When ``auto_reconnect=True``, the (``sub_type``, ``params``,
         ``callback``) triple is retained so the sub is replayed after a
         reconnect.
+
+        If the frame cannot be sent (socket down) the sub is forgotten and the
+        error re-raised: the caller never got a sub ID to unsubscribe with, so
+        keeping it would leak — and every leaked sub is replayed on the next
+        reconnect (TR then rejects the session: "Too many subscriptions").
         """
         self._msg_id += 1
         sub_id = self._msg_id
         self._subs[sub_id] = (sub_type, dict(params), callback)
         payload = {"type": sub_type, "token": self._token, **params}
-        await self._ws.send(f"sub {sub_id} {json.dumps(payload)}")
+        try:
+            await self._ws.send(f"sub {sub_id} {json.dumps(payload)}")
+        except BaseException:
+            self._subs.pop(sub_id, None)
+            raise
         logger.debug("Subscribed %d → %s", sub_id, sub_type)
         return sub_id
 
